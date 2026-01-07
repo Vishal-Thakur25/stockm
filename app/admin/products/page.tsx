@@ -46,7 +46,7 @@ export default function AdminProductsPage() {
     targetCountry: 'BOTH',
     availableCountries: ['IN', 'GB']
   })
-  const [imageFile, setImageFile] = useState<File | null>(null)
+
   const [imagePreview, setImagePreview] = useState<string>('')
 
   useEffect(() => {
@@ -94,33 +94,11 @@ export default function AdminProductsPage() {
     }
 
     try {
-      let imageUrl = formData.image
-
-      // Upload image if selected
-      if (imageFile) {
-        const imageFormData = new FormData()
-        imageFormData.append('image', imageFile)
-        
-        const imageResponse = await fetch('/api/upload', {
-          method: 'POST',
-          body: imageFormData
-        })
-        
-        const imageData = await imageResponse.json()
-        
-        if (imageResponse.ok && imageData.success) {
-          imageUrl = imageData.url
-        } else {
-          toast.error(imageData.error || 'Failed to upload image')
-          return
-        }
-      }
-
       const token = Cookies.get('adminToken')
       const method = editingProduct ? 'PUT' : 'POST'
       const body = editingProduct 
-        ? { ...formData, image: imageUrl, id: editingProduct._id }
-        : { ...formData, image: imageUrl }
+        ? { ...formData, id: editingProduct._id }
+        : formData
 
       const response = await fetch('/api/admin/products', {
         method,
@@ -212,35 +190,10 @@ export default function AdminProductsPage() {
       targetCountry: 'BOTH',
       availableCountries: ['IN', 'GB']
     })
-    setImageFile(null)
     setImagePreview('')
   }
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      // Validate file type
-      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
-      if (!allowedTypes.includes(file.type)) {
-        toast.error('Please select a valid image file (JPG, PNG, GIF, WebP)')
-        return
-      }
-      
-      // Validate file size (max 5MB)
-      const maxSize = 5 * 1024 * 1024
-      if (file.size > maxSize) {
-        toast.error('File size must be less than 5MB')
-        return
-      }
-      
-      setImageFile(file)
-      const reader = new FileReader()
-      reader.onload = () => {
-        setImagePreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+
 
   const getCountryBadge = (product: Product) => {
     if (product.targetCountry === 'IN') {
@@ -454,12 +407,16 @@ export default function AdminProductsPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Product Image
+                  Product Image URL
                 </label>
                 <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
+                  type="url"
+                  placeholder="https://example.com/image.jpg"
+                  value={formData.image}
+                  onChange={(e) => {
+                    setFormData({ ...formData, image: e.target.value })
+                    setImagePreview(e.target.value)
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 {imagePreview && (
@@ -468,6 +425,7 @@ export default function AdminProductsPage() {
                       src={imagePreview}
                       alt="Preview"
                       className="w-32 h-32 object-cover rounded-lg border"
+                      onError={() => setImagePreview('')}
                     />
                   </div>
                 )}
